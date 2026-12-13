@@ -1,4 +1,4 @@
-export const names = ["Alice", "Bob", "Maya", "Alex"],
+﻿export const names = ["Alice", "Bob", "Maya", "Alex"],
   amounts = [100, 50, 25, 10];
 export type Tx = {
   from: string;
@@ -19,7 +19,7 @@ export type Block = Tx & {
 export type Keys = Record<string, { pub: JsonWebKey; priv: JsonWebKey }>;
 const alg = { name: "ECDSA", namedCurve: "P-256" },
   params = { name: "ECDSA", hash: "SHA-256" };
-const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+const bytes = (v: any) => new TextEncoder().encode(JSON.stringify(v));
 const payload = (t: Tx) => [t.from, t.to, t.value, t.inputs, t.id];
 export async function digest(b: Block) {
   const hash = await crypto.subtle.digest(
@@ -119,4 +119,62 @@ export function block(a: Block[], t: Tx, d: number): Block {
 export async function prove(b: Block) {
   while (!(b.h = await digest(b)).startsWith("0".repeat(b.d))) b.n++;
   return b;
+}
+function genesis(keys: Keys) {
+  return block(
+    [],
+    {
+      from: "Lab",
+      to: "Wallets",
+      value: 185,
+      inputs: names.map((n, i) => JSON.stringify([n, amounts[i], keys[n].pub])),
+      id: "genesis",
+      sig: [],
+    },
+    1,
+  );
+}
+export async function fresh() {
+  const keys: Keys = {};
+  for (const n of names) {
+    const pair = await crypto.subtle.generateKey(alg, true, ["sign", "verify"]);
+    keys[n] = {
+      pub: await crypto.subtle.exportKey("jwk", pair.publicKey),
+      priv: await crypto.subtle.exportKey("jwk", pair.privateKey),
+    };
+  }
+  const a = [await prove(genesis(keys))],
+    coins = initial();
+  for (const [from, to, value] of [
+    ["Alice", "Bob", 5],
+    ["Bob", "Maya", 2],
+  ] as const) {
+    const t = await sign(keys, coins, from, to, value);
+    await inspect(keys, coins, t);
+    a.push(await prove(block(a, t, 2)));
+  }
+  return { keys, a };
+}
+export async function validate(keys: Keys, a: Block[]) {
+  const coins = initial(),
+    seen = new Set<string>();
+  let links = true,
+    pow = true,
+    work = 0;
+  const origin = await prove(genesis(keys));
+  if (!a.length || origin.h !== a[0].h) throw Error("Genesis mismatch");
+  for (const [i, b] of a.entries()) {
+    const hash = await digest(b);
+    links &&=
+      b.i === i && b.p === (a[i - 1]?.h || "0".repeat(64)) && hash === b.h;
+    pow &&= [1, 2, 3, 4].includes(b.d) && hash.startsWith("0".repeat(b.d));
+    work += 16 ** b.d;
+    if (i) {
+      const checks = await inspect(keys, coins, b);
+      if (!checks.signature || !checks.funds || seen.has(b.id))
+        return { ok: false, coins, links, pow, work, checks };
+      seen.add(b.id);
+    }
+  }
+  return { ok: links && pow, coins, links, pow, work };
 }
