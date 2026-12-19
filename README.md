@@ -1,5 +1,7 @@
 ﻿# BlockLab
 
+[Open BlockLab in your browser](https://manoj-patill.github.io/BlockLab/)
+
 An interactive blockchain simulator for exploring one question. **Can re-mining a block make an edited payment valid?**
 
 Follow a signed payment through three simulated nodes, change a local copy, and see which checks fail when the altered chain reaches the other peers.
