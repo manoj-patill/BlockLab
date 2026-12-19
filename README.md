@@ -24,6 +24,10 @@ Open the localhost URL printed by Vite. Use a modern browser with Web Crypto sup
 | `npm test` | Check balances, replay rejection and both re-mined edits |
 | `npm run build` | Create a self-contained `dist/index.html` that opens offline in Chrome |
 
+## Update the live site
+
+GitHub Pages serves the root of the `gh-pages` branch. Each push to `main` runs the tests and builds a downloadable **BlockLab** artifact. To publish an update, extract the artifact, replace `index.html` on `gh-pages`, and push that branch. GitHub Pages publishes the change automatically.
+
 ## Classroom walkthrough
 
 1. **Explorer** — Inspect block #1. Alice signed a payment of 5 LAB to Bob using a 100 LAB input.
